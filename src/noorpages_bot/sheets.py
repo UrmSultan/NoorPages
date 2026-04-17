@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, tzinfo
 from pathlib import Path
 
 from google.oauth2.service_account import Credentials
@@ -16,6 +16,7 @@ class SheetsSettings:
     service_account_json: Path
     spreadsheet_id: str
     tab_name: str
+    tz: tzinfo
 
 
 class SheetsClient:
@@ -28,9 +29,8 @@ class SheetsClient:
         )
         self._svc = build("sheets", "v4", credentials=creds, cache_discovery=False)
 
-    @staticmethod
-    def _utc_now_iso() -> str:
-        return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    def _now_iso(self) -> str:
+        return datetime.now(self._settings.tz).replace(microsecond=0).isoformat()
 
     def append_reading_event(
         self,
@@ -54,7 +54,7 @@ class SheetsClient:
                 str(pages_delta),
                 str(new_page),
                 str(daily_min_pages),
-                self._utc_now_iso(),
+                self._now_iso(),
             ]
         ]
 

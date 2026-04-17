@@ -15,7 +15,7 @@ async def run_bot(settings: Settings | None = None) -> None:
 
     s = settings or load_settings()
 
-    db = Database(s.db_path)
+    db = Database(s.db_path, tz=s.tzinfo)
     await db.init()
 
     sheets: SheetsClient | None = None
@@ -26,6 +26,7 @@ async def run_bot(settings: Settings | None = None) -> None:
                     service_account_json=s.google_service_account_json,
                     spreadsheet_id=s.google_sheet_id,
                     tab_name=s.google_sheet_tab,
+                    tz=s.tzinfo,
                 )
             )
             logging.info("Google Sheets export enabled")

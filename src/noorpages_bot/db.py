@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone, tzinfo
 from pathlib import Path
 
 import aiosqlite
@@ -54,12 +54,12 @@ CREATE INDEX IF NOT EXISTS idx_reading_log_user_day ON reading_log(user_id, day)
 """
 
 
-def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+def _now_iso(tz: tzinfo) -> str:
+    return datetime.now(tz).replace(microsecond=0).isoformat()
 
 
-def _today_utc() -> str:
-    return date.today().isoformat()
+def _today_in_tz(tz: tzinfo) -> str:
+    return datetime.now(tz).date().isoformat()
 
 
 async def _fetchone(conn: aiosqlite.Connection, sql: str, params: tuple[object, ...]) -> aiosqlite.Row | None:
@@ -72,8 +72,9 @@ async def _fetchone(conn: aiosqlite.Connection, sql: str, params: tuple[object, 
 
 
 class Database:
-    def __init__(self, db_path: Path) -> None:
+    def __init__(self, db_path: Path, *, tz: tzinfo) -> None:
         self._db_path = db_path
+        self._tz = tz
 
     def connect(self) -> aiosqlite.Connection:
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -103,7 +104,7 @@ class Database:
         tg_username: str | None,
         display_name: str | None,
     ) -> User:
-        created_at = _utc_now_iso()
+        created_at = _now_iso(self._tz)
         async with self.connect() as conn:
             conn.row_factory = aiosqlite.Row
             await conn.execute(
@@ -163,8 +164,8 @@ class Database:
     async def add_pages(self, user_id: int, delta: int) -> ReadingEvent:
         if delta == 0:
             raise ValueError("Delta cannot be 0")
-        created_at = _utc_now_iso()
-        day = _today_utc()
+        created_at = _now_iso(self._tz)
+        day = _today_in_tz(self._tz)
 
         async with self.connect() as conn:
             conn.row_factory = aiosqlite.Row
@@ -199,8 +200,8 @@ class Database:
     async def set_page(self, user_id: int, new_page: int) -> ReadingEvent:
         if new_page < 0:
             raise ValueError("Page cannot be negative")
-        created_at = _utc_now_iso()
-        day = _today_utc()
+        created_at = _now_iso(self._tz)
+        day = _today_in_tz(self._tz)
 
         async with self.connect() as conn:
             conn.row_factory = aiosqlite.Row
@@ -235,7 +236,7 @@ class Database:
             )
 
     async def get_today_total(self, user_id: int) -> int:
-        day = _today_utc()
+        day = _today_in_tz(self._tz)
         async with self.connect() as conn:
             conn.row_factory = aiosqlite.Row
             row = await _fetchone(
